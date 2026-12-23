@@ -245,16 +245,17 @@ function beginPlay() { if (G.phase === "intro") { G.phase = "playing"; } }
 
 // ---------------- combat ----------------
 function facingVec() { return player.face; }
+const AIM_CONE = Math.cos(35 * Math.PI / 180); // aim assist only helps within 35 degrees of where the D-pad points
 function nearestEnemyInFront() {
-  let best = null, bd = 1e9;
-  const list = enemies.filter((e) => !e.dead).map((e) => ({ e, x: e.x, y: e.y }));
-  if (boss && !boss.dead) list.push({ e: boss, x: boss.x, y: boss.y + 8, boss: true });
-  for (const c of list) {
+  const cands = enemies.filter((e) => !e.dead);
+  if (boss && !boss.dead) cands.push({ x: boss.x, y: boss.y + 8 });
+  const fl = Math.hypot(player.face[0], player.face[1]) || 1, fx0 = player.face[0] / fl, fy0 = player.face[1] / fl;
+  let best = null, bd = 120;
+  for (const c of cands) {
     const dx = c.x - player.x, dy = c.y - player.y, d = Math.hypot(dx, dy);
-    if (d > 120) continue;
-    const dot = (dx * player.face[0] + dy * player.face[1]) / (d || 1);
-    if (dot < 0.15 && d > 20) continue; // prefer in front, but close enemies anywhere ok
-    if (d < bd) { bd = d; best = c; }
+    if (d >= bd) continue;
+    if (d > 1 && (dx * fx0 + dy * fy0) / d < AIM_CONE) continue;
+    bd = d; best = c;
   }
   return best;
 }
