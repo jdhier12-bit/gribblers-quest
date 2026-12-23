@@ -198,6 +198,7 @@ const player = { x: 0, y: 0, dir: "u", face: [0, -1], moving: false, anim: 0, fl
 let enemies = [], shots = [], pickups = [], fx = [], fires = [], jets = [], boss = null, gateOpen = false, cam = 0, exitOpen = false;
 const input = { up: false, down: false, left: false, right: false, a: false, b: false, aPressed: false, bPressed: false };
 
+const START_ARROWS = 40, ARROW_PICKUP = 12, MAX_ARROWS = 99;
 const CLASSES = {
   fairy: { name: "FAIRY", speed: 62, desc: "SWIFT MAGIC ARROWS" },
   elf: { name: "ELF", speed: 58, desc: "RAPID-FIRE BLASTER" },
@@ -216,7 +217,7 @@ function startLevel(n, opts) {
   opts = opts || {};
   const L = LEVELS[n - 1];
   G.level = n; G.phase = "intro"; G.introT = 0; G.time = 0;
-  if (opts.fresh !== false) { G.hp = G.maxhp; G.arrows = Math.max(G.arrows, 12); G.potions = Math.max(G.potions, 2); }
+  if (opts.fresh !== false) { G.hp = G.maxhp; G.arrows = Math.max(G.arrows, START_ARROWS); G.potions = Math.max(G.potions, 2); }
   if (opts.grant !== false) grantForLevel(n);
   if (n === 15 && save.gribbler) { /* keep choice */ }
   map = buildMap(L);
@@ -365,6 +366,8 @@ function update(dt) {
   player.x = Math.max(8, Math.min(COLS * T - 8, player.x));
   player.y = Math.max(8, Math.min(map.h * T - 8, player.y));
   if (player.shootCd > 0) player.shootCd -= dt;
+  // out of arrows: the quiver slowly refills to 5 so a level can always be finished
+  if (G.arrows < 5) { G.refillT = (G.refillT || 0) + dt; if (G.refillT >= 1.2) { G.refillT = 0; G.arrows++; } } else G.refillT = 0;
   if (input.a) playerShoot();
   input.aPressed = false;
   if (player.inv > 0) player.inv -= dt;
@@ -388,7 +391,7 @@ function update(dt) {
     if (p.got) continue;
     if (Math.hypot(p.x - player.x, p.y - player.y + 2) < 11) {
       p.got = true;
-      if (p.type === "arrows") { G.arrows += 6; SFX.pickup(); toast("+6 MAGIC ARROWS"); }
+      if (p.type === "arrows") { G.arrows = Math.min(MAX_ARROWS, G.arrows + ARROW_PICKUP); SFX.pickup(); toast("+" + ARROW_PICKUP + " MAGIC ARROWS"); }
       else if (p.type === "potion") { G.potions++; SFX.pickup(); toast("+1 RECOVERY POTION"); }
       else if (p.type === "heart") { G.hp = Math.min(G.maxhp, G.hp + 1); SFX.pickup(); }
       else if (p.type === "wings") { G.wings = true; SFX.fanfare(); banner("ITEM GET!", "FAIRY WINGS", "HOLD B TO FLY OVER THE MOAT", 3); }
@@ -726,6 +729,9 @@ const TY = new Proxy({}, { get(_, k) {
   return { chars: Math.min(112 + Math.round(e * 0.42), H - 86 - 44), unlock: H - 86, start: H - 68, levels: H - 48, best: H - 27 }[k];
 } });
 const LVY = (row) => 42 + row * Math.round(34 + (H - 216) / 3 * 0.9);
+function isUnlocked(n) { return n <= Math.max(1, save.unlocked || 1); }
+function openLevels() { G.phase = "levels"; G.levelIdx = Math.max(1, Math.min(15, save.unlocked || 1)) - 1; SFX.select(); }
+function playPicked() { if (!isUnlocked(G.levelIdx + 1)) { SFX.deny(); return; } SFX.start(); startGame(G.levelIdx + 1, true); }
 function drawLevels() {
   drawTitle();
   rect(0, 0, W, H, "rgba(0,0,0,0.55)");
@@ -735,14 +741,16 @@ function drawLevels() {
   for (let i = 0; i < 15; i++) {
     const col = i % 5, row = Math.floor(i / 5);
     const x = 18 + col * 32, y = LVY(row);
-    const un = i + 1 <= Math.max(save.unlocked, 1) || true; // levels picker lets Joseph jump to any stage
+    const un = isUnlocked(i + 1); // a level opens once the one before it is passed
     const sel = G.levelIdx === i;
     drawFrame(x, y, 28, 28, sel ? "#1c2c8c" : "#1c1c24", sel ? "#f8d030" : "#7c7c7c");
-    text(String(i + 1), x + 14, y + 10, i + 1 <= save.cleared ? "#58d854" : "#fcfcfc", "center");
+    if (un) text(String(i + 1), x + 14, y + 10, i + 1 <= save.cleared ? "#58d854" : "#fcfcfc", "center");
+    else { const lc = sel ? "#bcbcbc" : "#585860"; rect(x + 10, y + 7, 8, 2, lc); rect(x + 10, y + 7, 2, 6, lc); rect(x + 16, y + 7, 2, 6, lc); rect(x + 8, y + 12, 12, 9, lc); rect(x + 13, y + 15, 2, 3, "#0c0c14"); }
   }
   const L = LEVELS[G.levelIdx];
-  text(L.name, W / 2, LVY(3) + 4, "#fcfcfc", "center");
-  text("A: PLAY   B: BACK", W / 2, LVY(3) + 20, "#bcbcbc", "center");
+  const open = isUnlocked(G.levelIdx + 1);
+  text(open ? L.name : "LOCKED", W / 2, LVY(3) + 4, open ? "#fcfcfc" : "#f83800", "center");
+  text(open ? "A: PLAY   B: BACK" : "BEAT LEVEL " + G.levelIdx + " FIRST", W / 2, LVY(3) + 20, "#bcbcbc", "center");
   text("D-PAD: CHOOSE", W / 2, LVY(3) + 34, "#7c7c7c", "center");
 }
 let OY = 0; // vertical offset that centers menu boxes on the taller full-screen canvas
@@ -846,7 +854,7 @@ function render() {
 // ---------------- flow helpers ----------------
 function goHome() { G.phase = "title"; if (audioReady) SFX.music("title"); updateButtons(); }
 function startGame(n, fromSelect) {
-  G.score = 0; G.arrows = 12; G.potions = 2; G.hp = G.maxhp; G.fromSelect = !!fromSelect;
+  G.score = 0; G.arrows = START_ARROWS; G.potions = 2; G.hp = G.maxhp; G.fromSelect = !!fromSelect;
   if (n === 15 && save.gribbler) G.cls = "gribbler";
   if (G.cls === "gribbler" && !save.gribbler) G.cls = "fairy";
   startLevel(n);
@@ -887,7 +895,7 @@ function menuNav() {
     let i = opts.indexOf(G.cls);
     if (left) { i = (i + 2) % 3; if (opts[i] === "gribbler" && !save.gribbler) i = (i + 2) % 3; chooseClass(opts[i]); }
     if (right) { i = (i + 1) % 3; if (opts[i] === "gribbler" && !save.gribbler) i = (i + 1) % 3; chooseClass(opts[i]); }
-    if (down || up) { G.phase = "levels"; G.levelIdx = 0; SFX.select(); }
+    if (down || up) { openLevels(); }
   } else if (G.phase === "levels") {
     if (left) G.levelIdx = (G.levelIdx + 14) % 15;
     if (right) G.levelIdx = (G.levelIdx + 1) % 15;
@@ -901,7 +909,7 @@ function markAudio() { if (!audioReady) { audioReady = true; if (G.phase === "ti
 function pressA() {
   SFX.unlock(); markAudio();
   if (G.phase === "title") { SFX.start(); startGame(1); }
-  else if (G.phase === "levels") { SFX.start(); startGame(G.levelIdx + 1, true); }
+  else if (G.phase === "levels") playPicked();
   else if (G.phase === "intro") beginPlay();
   else if (G.phase === "playing") { input.a = true; input.aPressed = true; }
   else if (G.phase === "clear") nextLevel();
@@ -920,7 +928,7 @@ function releaseB() { input.b = false; }
 function pressStart() {
   SFX.unlock(); markAudio();
   if (G.phase === "title") { SFX.start(); startGame(1); }
-  else if (G.phase === "levels") { SFX.start(); startGame(G.levelIdx + 1, true); }
+  else if (G.phase === "levels") playPicked();
   else if (G.phase === "intro") beginPlay();
   else if (G.phase === "playing") { G.phase = "paused"; }
   else if (G.phase === "paused") { G.phase = "playing"; }
@@ -930,7 +938,7 @@ function pressStart() {
 }
 function pressSelect() {
   SFX.unlock(); markAudio();
-  if (G.phase === "title") { G.phase = "levels"; G.levelIdx = 0; SFX.select(); }
+  if (G.phase === "title") { openLevels(); }
   else if (G.phase === "levels") { G.phase = "title"; }
   else { SFX.setMuted(!SFX.muted); save.muted = SFX.muted; persist(); }
 }
@@ -992,10 +1000,10 @@ cv.addEventListener("pointerdown", (e) => {
   const x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
   if (G.phase === "title") {
     if (y >= TY.chars - 26 && y <= TY.chars + 34) { const i = Math.floor(x / 64); chooseClass(["fairy", "elf", "gribbler"][Math.max(0, Math.min(2, i))]); return; }
-    if (y >= TY.levels - 4 && y <= TY.levels + 18 && x >= 50 && x <= 142) { G.phase = "levels"; G.levelIdx = 0; SFX.select(); return; }
+    if (y >= TY.levels - 4 && y <= TY.levels + 18 && x >= 50 && x <= 142) { openLevels(); return; }
     if (y >= TY.start - 8 && y < TY.levels - 4) { SFX.start(); startGame(1); return; }
   } else if (G.phase === "levels") {
-    for (let i = 0; i < 15; i++) { const col = i % 5, row = Math.floor(i / 5); const bx = 18 + col * 32, by = LVY(row); if (x >= bx && x <= bx + 28 && y >= by && y <= by + 28) { if (G.levelIdx === i) { SFX.start(); startGame(i + 1, true); } else { G.levelIdx = i; SFX.select(); } return; } }
+    for (let i = 0; i < 15; i++) { const col = i % 5, row = Math.floor(i / 5); const bx = 18 + col * 32, by = LVY(row); if (x >= bx && x <= bx + 28 && y >= by && y <= by + 28) { if (G.levelIdx === i) playPicked(); else { G.levelIdx = i; SFX.select(); } return; } }
     if (y > H - 16 || y < 16) G.phase = "title";
   } else if (G.phase === "playing" || G.phase === "paused") {
     if (y < HUD && x > 170) { pressSelect(); return; }
