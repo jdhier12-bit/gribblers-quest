@@ -1190,7 +1190,9 @@ cv.addEventListener("pointerdown", (e) => {
 
 // --- keyboard ---
 const keys = {};
+const typing = (e) => !!(e.target && e.target.closest && e.target.closest("input, textarea, [contenteditable]"));
 window.addEventListener("keydown", (e) => {
+  if (typing(e)) return;
   const k = e.key.toLowerCase();
   if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
   if (e.repeat) return;
@@ -1208,6 +1210,7 @@ window.addEventListener("keydown", (e) => {
   showDpad();
 });
 window.addEventListener("keyup", (e) => {
+  if (typing(e)) return;
   const k = e.key.toLowerCase();
   if (k === "arrowup" || k === "w") input.up = false;
   if (k === "arrowdown" || k === "s") input.down = false;
@@ -1257,5 +1260,18 @@ window.__GQ = {
   potion() { usePotion(); }, shroudBtn() { toggleShroud(); },
   get gates() { return map ? map.gates : []; }, get cps() { return map ? map.cps : []; }, get checkpoint() { return checkpoint; }, get fires() { return fires; }, get jets() { return jets; },
   state() { return { phase: G.phase, moatDbg: 0, level: G.level, hp: G.hp, arrows: G.arrows, potions: G.potions, x: player.x, y: player.y, cls: G.cls, wings: G.wings, flying: player.flying, shroud: G.shroudOn, enemies: enemies.filter((e) => !e.dead).length, score: G.score, cam, deaths: G.deaths || 0, time: G.time, dead: player.dead, checkpoint: !!checkpoint, key: G.key, gateOpen, input: { ...input } }; },
+};
+
+// --- account hook (added for sign-in / leaderboard) ---
+window.GQGame = {
+  getProgress() { return { unlocked: save.unlocked || 1, gribbler: !!save.gribbler, cleared: save.cleared || 0, best: save.best || 0 }; },
+  setProgress(p, replace) {
+    if (replace) { save.unlocked = 1; save.gribbler = false; save.cleared = 0; save.best = 0; }
+    save.unlocked = Math.max(save.unlocked || 1, p.unlocked || 1);
+    save.cleared = Math.max(save.cleared || 0, p.cleared || 0);
+    save.best = Math.max(save.best || 0, p.best || 0);
+    save.gribbler = !!(save.gribbler || p.gribbler);
+    persist();
+  },
 };
 })();
