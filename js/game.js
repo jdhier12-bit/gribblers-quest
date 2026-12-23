@@ -4,18 +4,46 @@
 const cv = document.getElementById("game");
 const ctx = cv.getContext("2d");
 ctx.imageSmoothingEnabled = false;
-const W = 192, H = 216, HUD = 24, T = 16, COLS = 12;
-const PLAY_H = H - HUD;
+const W = 192, HUD = 24, T = 16, COLS = 12;
+let H = 216; // logical height grows with the phone so the screen fills ~70% of the viewport
+let PLAY_H = H - HUD;
 
 // ---------------- canvas scaling (integer when possible) ----------------
 function fitCanvas() {
-  const scr = document.getElementById("screen");
-  const area = document.getElementById("screen-area");
-  const aw = area.clientWidth - 28, ah = area.clientHeight - 34;
-  let s = Math.min(aw / W, ah / H);
-  if (s >= 1) s = Math.floor(s * 2) / 2; // half-integer steps keep pixels even
-  cv.style.width = Math.floor(W * s) + "px";
+  const con = document.getElementById("console");
+  const deck = document.getElementById("deck");
+  const bzTop = document.getElementById("bezel-top");
+  const vw = con.clientWidth;
+  const vh = con.clientHeight;
+  // reserve room for the controller deck: D-pad / A-B cluster plus a small margin
+  const short = vh < 700;
+  const deckH = short ? 190 : 240;
+  deck.style.height = deckH + "px";
+  const chrome = (bzTop ? bzTop.offsetHeight + 2 : 11) + 4 + 4; // bezel label strip + bezel padding + bottom shadow
+  const availH = vh - deckH - chrome;
+  // full width: scale to the viewport width, then choose a logical height that fills the remaining space
+  let s = vw / W;
+  let newH = Math.floor(availH / s);
+  newH = Math.max(216, Math.min(400, newH));
+  if (newH !== H) {
+    H = newH; PLAY_H = H - HUD;
+    cv.height = H;
+    if (map && LEVELS[G.level - 1] && LEVELS[G.level - 1].boss) fitBossArena();
+    if (map) cam = Math.max(0, Math.min(Math.max(0, map.h * T - PLAY_H), player.y - PLAY_H * 0.62));
+  }
+  cv.style.width = Math.round(W * s) + "px";
   cv.style.height = Math.floor(H * s) + "px";
+}
+// the dragon arena is one screen tall: size it to the visible play area
+function fitBossArena() {
+  if (!map) return;
+  const want = Math.max(12, Math.ceil(PLAY_H / T));
+  if (map.h === want) return;
+  const L = LEVELS[13];
+  const oldH = map.h;
+  map = buildMap(Object.assign({}, L, { len: want }));
+  (L.pickups || []).forEach(([type, tx, ty]) => { const p = pickups.find((q) => q.type === type && Math.abs(q.x - (tx * T + 8)) < 1); if (p) p.y = (ty + (want - oldH)) * T + 8; });
+  player.y = Math.min(player.y + (want - oldH) * T, (map.h - 1) * T - 8);
 }
 window.addEventListener("resize", fitCanvas);
 window.addEventListener("orientationchange", () => setTimeout(fitCanvas, 200));
@@ -85,7 +113,7 @@ function mulberry(seed) { return () => { seed |= 0; seed = (seed + 0x6D2B79F5) |
 
 function buildMap(L) {
   const rnd = mulberry(L.n * 7919 + 17);
-  const h = L.len;
+  const h = L.boss ? Math.max(L.len, Math.ceil(PLAY_H / T)) : L.len;
   const rows = [];
   const ground = (L.biome === "pit" || L.biome === "lair") ? "p" : (L.biome === "castle" ? "s" : (L.biome === "ember" ? "e" : "."));
   const wall = (L.biome === "pit" || L.biome === "lair") ? "R" : (L.biome === "castle" ? "C" : (L.biome === "ember" ? "Y" : "T"));
@@ -655,9 +683,9 @@ function drawTitle() {
   titleT += 1 / 60;
   rect(0, 0, W, H, "#0c0c14");
   // starfield / sparkles
-  for (let i = 0; i < 24; i++) { const x = (i * 53) % W, y = (i * 31 + Math.floor(titleT * 6)) % 120; rect(x, y, 1, 1, i % 3 ? "#3c3c4c" : "#fcfcfc"); }
+  for (let i = 0; i < 24 + (H - 216) / 4; i++) { const x = (i * 53) % W, y = (i * 31 + Math.floor(titleT * 6)) % (H - 40); rect(x, y, 1, 1, i % 3 ? "#3c3c4c" : "#fcfcfc"); }
   // castle silhouette band
-  for (let x = 0; x < W; x += 16) draw(x % 32 ? "castlewall" : "grass0", x, 200);
+  for (let y = H - 16; y < H; y += 16) for (let x = 0; x < W; x += 16) draw(x % 32 ? "castlewall" : "grass0", x, y);
   textShadow("GRIBBLER'S", W / 2, 14, "#f8d030", "#a81000", "center", 16);
   textShadow("QUEST IV", W / 2, 34, "#f83800", "#5c1c00", "center", 16);
   text("ELVES VS. FAIRIES", W / 2, 58, "#fcfcfc", "center");
@@ -665,7 +693,7 @@ function drawTitle() {
   // characters
   const opts = ["fairy", "elf", "gribbler"];
   opts.forEach((c, i) => {
-    const cx = 36 + i * 60, cy = 112;
+    const cx = 36 + i * 60, cy = TY.chars;
     const sel = G.cls === c;
     if (sel) { drawFrame(cx - 24, cy - 22, 48, 50, "#1c2c8c", "#f8d030"); }
     const locked = c === "gribbler" && !save.gribbler;
@@ -679,38 +707,53 @@ function drawTitle() {
     if (locked) { rect(cx - 4, cy - 2, 9, 7, "#f8d030"); rect(cx - 3, cy - 6, 7, 5, "#0c0c14"); rect(cx - 2, cy - 5, 5, 4, "#f8d030"); rect(cx - 1, cy - 4, 3, 3, "#0c0c14"); }
     text(c.toUpperCase(), cx, cy + 32, sel ? "#f8d030" : "#bcbcbc", "center");
   });
-  if (!save.gribbler) text("GRIBBLER: UNLOCK AT LV 15", W / 2, 154, "#a858f8", "center");
-  else text("GRIBBLER UNLOCKED!", W / 2, 154, "#a858f8", "center");
-  if (Math.floor(titleT * 2) % 2 === 0) text("PRESS START", W / 2, 170, "#fcfcfc", "center");
-  drawFrame(56, 184, 80, 14, "#0c0c14", "#3cbcfc");
-  text("LEVELS", W / 2, 187, "#3cbcfc", "center");
-  text("BEST " + String(save.best).padStart(6, "0"), W / 2, 206, "#7c7c7c", "center");
+  // "GRIBBLER: UNLOCK AT LV 15" is 25 chars = 200px at 8px, wider than the 192px screen, so draw it at 6px (150px)
+  if (!save.gribbler) textShadow("GRIBBLER: UNLOCK AT LV 15", W / 2, TY.unlock, "#c888ff", "#2a0c48", "center", 6);
+  else textShadow("GRIBBLER UNLOCKED!", W / 2, TY.unlock, "#c888ff", "#2a0c48", "center");
+  if (Math.floor(titleT * 2) % 2 === 0) text("PRESS START", W / 2, TY.start, "#fcfcfc", "center");
+  drawFrame(56, TY.levels, 80, 14, "#0c0c14", "#3cbcfc");
+  text("LEVELS", W / 2, TY.levels + 3, "#3cbcfc", "center");
+  // BEST sits on a dark plate above the brick strip so it stays crisp and readable
+  const bs = "BEST " + String(save.best).padStart(6, "0");
+  rect(W / 2 - 48, TY.best - 3, 96, 13, "#0c0c14");
+  textShadow(bs, W / 2, TY.best, "#f8f8f8", "#000000", "center");
 }
+// title layout adapts to the taller full-screen canvas (designed at H = 216)
+const TY = new Proxy({}, { get(_, k) {
+  const e = H - 216;
+  // bottom block is anchored to the bottom of the screen so nothing overlaps on shorter phones
+  return { chars: Math.min(112 + Math.round(e * 0.42), H - 86 - 44), unlock: H - 86, start: H - 68, levels: H - 48, best: H - 27 }[k];
+} });
+const LVY = (row) => 42 + row * Math.round(34 + (H - 216) / 3 * 0.9);
 function drawLevels() {
   drawTitle();
   rect(0, 0, W, H, "rgba(0,0,0,0.55)");
-  drawFrame(8, 16, W - 16, 184, "#0c0c14", "#fcfcfc");
+  rect(0, 0, W, 16, "#0c0c14"); // hide the title logo peeking above the panel
+  drawFrame(8, 16, W - 16, H - 32, "#0c0c14", "#fcfcfc");
   text("CHOOSE A LEVEL", W / 2, 24, "#f8d030", "center");
   for (let i = 0; i < 15; i++) {
     const col = i % 5, row = Math.floor(i / 5);
-    const x = 18 + col * 32, y = 42 + row * 34;
+    const x = 18 + col * 32, y = LVY(row);
     const un = i + 1 <= Math.max(save.unlocked, 1) || true; // levels picker lets Joseph jump to any stage
     const sel = G.levelIdx === i;
     drawFrame(x, y, 28, 28, sel ? "#1c2c8c" : "#1c1c24", sel ? "#f8d030" : "#7c7c7c");
     text(String(i + 1), x + 14, y + 10, i + 1 <= save.cleared ? "#58d854" : "#fcfcfc", "center");
   }
   const L = LEVELS[G.levelIdx];
-  text(L.name, W / 2, 150, "#fcfcfc", "center");
-  text("A: PLAY   B: BACK", W / 2, 166, "#bcbcbc", "center");
-  text("D-PAD: CHOOSE", W / 2, 180, "#7c7c7c", "center");
+  text(L.name, W / 2, LVY(3) + 4, "#fcfcfc", "center");
+  text("A: PLAY   B: BACK", W / 2, LVY(3) + 20, "#bcbcbc", "center");
+  text("D-PAD: CHOOSE", W / 2, LVY(3) + 34, "#7c7c7c", "center");
 }
+let OY = 0; // vertical offset that centers menu boxes on the taller full-screen canvas
 function drawIntro() {
   drawWorld(); drawHud();
+  ctx.save(); ctx.translate(0, OY);
   const L = LEVELS[G.level - 1];
   drawFrame(8, 70, W - 16, 76, "#0c0c14", "#fcfcfc");
   text("LEVEL " + L.n, W / 2, 80, "#f8d030", "center");
   text(L.name, W / 2, 94, "#fcfcfc", "center");
   wrapText(L.quote, W / 2, 110, 22, "#bcbcbc");
+  ctx.restore();
 }
 function wrapText(str, cx, y, maxChars, color) {
   const words = str.split(" "); let line = ""; const lines = [];
@@ -720,15 +763,18 @@ function wrapText(str, cx, y, maxChars, color) {
 }
 function drawBanner() {
   if (G.bannerT <= 0 || !G.banner) return;
+  ctx.save(); ctx.translate(0, OY);
   const b = G.banner;
   drawFrame(8, 44, W - 16, 46, "#0c0c14", "#f8d030");
   if (b.kicker) text(b.kicker, W / 2, 50, "#f8d030", "center");
   text(b.title, W / 2, b.kicker ? 62 : 56, "#fcfcfc", "center");
   if (b.sub) text(b.sub.length > 23 ? b.sub.slice(0, 23) : b.sub, W / 2, 76, "#bcbcbc", "center");
+  ctx.restore();
 }
 function drawClear() {
   drawWorld(); drawHud();
   rect(0, 0, W, H, "rgba(0,0,0,0.5)");
+  ctx.save(); ctx.translate(0, OY);
   drawFrame(12, 50, W - 24, 116, "#0c0c14", "#fcfcfc");
   text("LEVEL " + G.level + " CLEAR!", W / 2, 60, "#f8d030", "center");
   text(LEVELS[G.level - 1].name, W / 2, 74, "#fcfcfc", "center");
@@ -737,19 +783,23 @@ function drawClear() {
   if (G.level === 14) text("GRIBBLER UNLOCKED!", W / 2, 118, "#a858f8", "center");
   text("A: NEXT LEVEL", W / 2, 134, Math.floor(G.frame / 20) % 2 ? "#fcfcfc" : "#7c7c7c", "center");
   text("START: NEXT  B: HOME", W / 2, 150, "#7c7c7c", "center");
+  ctx.restore();
 }
 function drawDead() {
   drawWorld(); drawHud();
   rect(0, 0, W, H, "rgba(0,0,0,0.6)");
+  ctx.save(); ctx.translate(0, OY);
   drawFrame(12, 50, W - 24, 110, "#0c0c14", "#f83800");
   text("GAME OVER", W / 2, 62, "#f83800", "center", 16);
   text("LEVEL " + G.level, W / 2, 88, "#fcfcfc", "center");
   text("SCORE " + String(G.score).padStart(6, "0"), W / 2, 100, "#fcfcfc", "center");
   text("BEST  " + String(save.best).padStart(6, "0"), W / 2, 112, "#bcbcbc", "center");
   text("A: RETRY  B: HOME", W / 2, 136, Math.floor(G.frame / 20) % 2 ? "#fcfcfc" : "#7c7c7c", "center");
+  ctx.restore();
 }
 function drawVictory() {
   rect(0, 0, W, H, "#0c0c14");
+  ctx.save(); ctx.translate(0, OY);
   for (let i = 0; i < 30; i++) { const x = (i * 47) % W, y = (i * 29 + Math.floor(G.frame / 3)) % H; rect(x, y, 2, 2, ["#f8d030", "#f878b8", "#3cbcfc", "#58d854"][i % 4]); }
   text("LEVEL 15 COMPLETE", W / 2, 30, "#f8d030", "center");
   const s = SPR["grib_d" + (Math.floor(G.frame / 10) % 2)];
@@ -759,18 +809,22 @@ function drawVictory() {
   text("SCORE " + String(G.score).padStart(6, "0"), W / 2, 146, "#fcfcfc", "center");
   text("BEST  " + String(save.best).padStart(6, "0"), W / 2, 158, "#bcbcbc", "center");
   text("A: HOME", W / 2, 184, Math.floor(G.frame / 20) % 2 ? "#fcfcfc" : "#7c7c7c", "center");
+  ctx.restore();
 }
 function drawPaused() {
   drawWorld(); drawHud();
   rect(0, 0, W, H, "rgba(0,0,0,0.55)");
+  ctx.save(); ctx.translate(0, OY);
   drawFrame(24, 64, W - 48, 80, "#0c0c14", "#fcfcfc");
   text("PAUSED", W / 2, 74, "#f8d030", "center");
   text("START: RESUME", W / 2, 94, "#fcfcfc", "center");
   text("A: RESTART LEVEL", W / 2, 108, "#fcfcfc", "center");
   text("B: HOME", W / 2, 122, "#fcfcfc", "center");
+  ctx.restore();
 }
 
 function render() {
+  OY = Math.round((H - 216) / 2);
   ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
   ctx.save();
@@ -936,12 +990,12 @@ cv.addEventListener("pointerdown", (e) => {
   const r = cv.getBoundingClientRect();
   const x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
   if (G.phase === "title") {
-    if (y >= 86 && y <= 146) { const i = Math.floor(x / 64); chooseClass(["fairy", "elf", "gribbler"][Math.max(0, Math.min(2, i))]); return; }
-    if (y >= 180 && y <= 200 && x >= 50 && x <= 142) { G.phase = "levels"; G.levelIdx = 0; SFX.select(); return; }
-    if (y >= 160 && y <= 180) { SFX.start(); startGame(1); return; }
+    if (y >= TY.chars - 26 && y <= TY.chars + 34) { const i = Math.floor(x / 64); chooseClass(["fairy", "elf", "gribbler"][Math.max(0, Math.min(2, i))]); return; }
+    if (y >= TY.levels - 4 && y <= TY.levels + 18 && x >= 50 && x <= 142) { G.phase = "levels"; G.levelIdx = 0; SFX.select(); return; }
+    if (y >= TY.start - 8 && y < TY.levels - 4) { SFX.start(); startGame(1); return; }
   } else if (G.phase === "levels") {
-    for (let i = 0; i < 15; i++) { const col = i % 5, row = Math.floor(i / 5); const bx = 18 + col * 32, by = 42 + row * 34; if (x >= bx && x <= bx + 28 && y >= by && y <= by + 28) { if (G.levelIdx === i) { SFX.start(); startGame(i + 1, true); } else { G.levelIdx = i; SFX.select(); } return; } }
-    if (y > 200 || y < 16) G.phase = "title";
+    for (let i = 0; i < 15; i++) { const col = i % 5, row = Math.floor(i / 5); const bx = 18 + col * 32, by = LVY(row); if (x >= bx && x <= bx + 28 && y >= by && y <= by + 28) { if (G.levelIdx === i) { SFX.start(); startGame(i + 1, true); } else { G.levelIdx = i; SFX.select(); } return; } }
+    if (y > H - 16 || y < 16) G.phase = "title";
   } else if (G.phase === "playing" || G.phase === "paused") {
     if (y < HUD && x > 170) { pressSelect(); return; }
     if (G.phase === "paused") { G.phase = "playing"; return; }
@@ -991,6 +1045,11 @@ function frame(t) {
   if (G.frame % 10 === 0) updateButtons();
   requestAnimationFrame(frame);
 }
+
+// unlock audio on the very first touch/click anywhere (iOS Safari needs a user gesture)
+["touchstart", "touchend", "pointerdown", "mousedown", "click", "keydown"].forEach((ev) =>
+  window.addEventListener(ev, () => { SFX.unlock(); markAudio(); }, { capture: true, passive: true }));
+document.addEventListener("visibilitychange", () => { if (!document.hidden && audioReady) SFX.unlock(); });
 
 build();
 SFX.setMuted(!!save.muted);
