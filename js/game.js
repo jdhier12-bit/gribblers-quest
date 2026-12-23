@@ -76,7 +76,7 @@ const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save
 const LEVELS = [
   { n: 1, name: "ENCHANTED FOREST", biome: "forest", quote: "ELVES VS. FAIRIES VS. GRIBBLERS...", len: 30,
     foes: [["goblin", 4, 8], ["goblin", 8, 11], ["goblin", 3, 16], ["gunelf", 8, 20], ["goblin", 5, 23]], pickups: [["arrows", 6, 5], ["potion", 3, 13], ["arrows", 8, 18]] },
-  { n: 2, name: "THE CASTLE MOAT", biome: "castle", quote: "THIS FAIRY JUST EARNED HIS WINGS... I'M FLYIN', FOOL!", len: 34, moat: [12, 16], wings: [6, 9],
+  { n: 2, name: "THE CASTLE MOAT", biome: "castle", quote: "THIS FAIRY JUST EARNED HIS WINGS... I'M FLYIN', FOOL!", len: 34, moat: [12, 16], wings: [6, 27],
     foes: [["gunelf", 3, 18], ["gunelf", 9, 18], ["goblin", 6, 21], ["gunelf", 4, 24], ["gunelf", 8, 25]], pickups: [["arrows", 3, 6], ["potion", 8, 19]] },
   { n: 3, name: "CASTLE COURTYARD", biome: "castle", quote: "WHOA. WHO KNEW ELVES HAD GUNS?", len: 32,
     foes: [["gunelf", 3, 7], ["gunelf", 9, 9], ["gunelf", 6, 14], ["goblin", 3, 18], ["gunelf", 9, 21], ["gunelf", 4, 25]], pickups: [["arrows", 6, 11], ["potion", 3, 22]] },
