@@ -129,7 +129,7 @@
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 
   function buildUI() {
-    var css = document.createElement("link"); css.rel = "stylesheet"; css.href = "css/account.css?v=15"; document.head.appendChild(css);
+    var css = document.createElement("link"); css.rel = "stylesheet"; css.href = "css/account.css?v=16"; document.head.appendChild(css);
     root = el("div", "gqa-root"); root.id = "gqa-root"; root.hidden = true;
     document.body.appendChild(root);
     chip = el("div", "gqa-chip"); chip.id = "gqa-chip"; chip.hidden = true; document.body.appendChild(chip);
