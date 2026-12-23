@@ -1,0 +1,3 @@
+shots/_*
+__pycache__/
+*.blend1
