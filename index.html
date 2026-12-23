@@ -2,159 +2,55 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="mobile-web-app-capable" content="yes" />
-<meta name="theme-color" content="#5b2a86" />
+<meta name="theme-color" content="#2a1a4a" />
 <title>Gribbler's Quest IV: Elves vs. Fairies vs. Gribblers</title>
 <link rel="apple-touch-icon" href="assets/icon-180.png" />
 <link rel="icon" type="image/png" href="assets/icon-180.png" />
-<link rel="stylesheet" href="css/style.css?v=1" />
-<script type="importmap">
-{ "imports": { "three": "./lib/three.module.min.js", "three/addons/": "./lib/addons/" } }
-</script>
+<link rel="stylesheet" href="css/style.css?v=8" />
 </head>
 <body>
-<div id="app">
-  <canvas id="c"></canvas>
-
-  <div id="loader" class="screen">
-    <div class="logo-small">GRIBBLER'S QUEST <span>IV</span></div>
-    <div class="loadbar"><i id="loadfill"></i></div>
-    <p id="loadtext">Loading the realm…</p>
-  </div>
-
-  <!-- HOME -->
-  <div id="home" class="screen hidden">
-    <div class="home-top">
-      <h1 class="logo"><span class="l1">GRIBBLER'S</span><span class="l2">QUEST <b>IV</b></span></h1>
-      <p class="subtitle">Elves vs. Fairies vs. Gribblers</p>
-    </div>
-    <button id="btn-music" class="icon-btn" aria-label="Music">♪</button>
-    <div class="home-bottom">
-      <div class="class-tabs" id="class-tabs">
-        <button class="class-tab" data-cls="fairy"><span class="cdot fairy"></span>Fairy</button>
-        <button class="class-tab" data-cls="elf"><span class="cdot elf"></span>Elf</button>
-        <button class="class-tab locked" data-cls="gribbler"><span class="cdot grib"></span>Gribbler<small id="grib-lock">REACH LEVEL 15 TO UNLOCK</small></button>
-      </div>
-      <p class="class-desc" id="class-desc"></p>
-      <div class="home-actions">
-        <button id="btn-levels" class="btn secondary">Levels</button>
-        <button id="btn-start" class="btn primary">START</button>
-      </div>
-      <p class="progress-line" id="progress-line"></p>
+<div id="console">
+  <div id="screen-area">
+    <div id="bezel">
+      <div id="bezel-top"><span class="dot"></span><span class="lbl">GRIBBLER-BOY COLOR</span><span class="dot"></span></div>
+      <div id="screen"><canvas id="game" width="192" height="216"></canvas></div>
     </div>
   </div>
 
-  <!-- LEVEL SELECT -->
-  <div id="levels" class="screen dim hidden">
-    <div class="panel">
-      <h2>Choose a Level</h2>
-      <div class="level-grid" id="level-grid"></div>
-      <button id="btn-endless" class="btn endless hidden">∞ Endless Gribbler Mode</button>
-      <button id="btn-levels-close" class="btn secondary">Back</button>
+  <div id="deck">
+    <div id="dpad" aria-label="D-pad">
+      <div class="arm up" data-d="up"></div>
+      <div class="arm down" data-d="down"></div>
+      <div class="arm left" data-d="left"></div>
+      <div class="arm right" data-d="right"></div>
+      <div class="hub"></div>
     </div>
-  </div>
 
-  <!-- HUD -->
-  <div id="hud" class="hidden">
-    <div class="hud-top">
-      <div class="hp-wrap"><div class="hp-heart">♥</div><div class="hp-bar"><i id="hp-fill"></i></div></div>
-      <div class="hud-level" id="hud-level">Level 1</div>
-      <div class="hud-counts">
-        <span class="cnt" id="cnt-arrows"><i class="ic arrow"></i><b>12</b></span>
-        <span class="cnt" id="cnt-potions"><i class="ic potion"></i><b>2</b></span>
-        <span class="cnt" id="hud-score">0</span>
+    <div id="mid">
+      <button class="pill" id="btn-shroud" data-btn="shroud"><span>SHROUD</span><b id="shroud-badge">-</b></button>
+      <button class="pill" id="btn-potion" data-btn="potion"><span>POTION</span><b id="potion-badge">0</b></button>
+      <div class="sys">
+        <button class="sysbtn" id="btn-select" data-btn="select">SELECT</button>
+        <button class="sysbtn" id="btn-start" data-btn="start">START</button>
       </div>
     </div>
-    <div class="boss-bar hidden" id="boss-bar"><span>DRAGON</span><div><i id="boss-fill"></i></div></div>
-    <div class="objective hidden" id="objective"></div>
-    <button id="btn-pause" class="icon-btn pause">❚❚</button>
-  </div>
 
-  <!-- CONTROLS -->
-  <div id="controls" class="hidden">
-    <div id="stick-zone"></div>
-    <div id="stick" class="hidden"><i></i></div>
-    <div class="buttons">
-      <button class="tbtn shoot" id="btn-shoot"><span>✦</span><small>SHOOT</small></button>
-      <button class="tbtn fly hidden" id="btn-fly"><span>➶</span><small>FLY</small></button>
-      <button class="tbtn shroud hidden" id="btn-shroud"><span>❖</span><small>SHROUD</small></button>
-      <button class="tbtn potion" id="btn-potion"><span>✚</span><small id="potion-n">2</small></button>
+    <div id="ab">
+      <button class="abtn b" id="btn-b" data-btn="b"><span>B</span><small id="b-label">FLY</small></button>
+      <button class="abtn a" id="btn-a" data-btn="a"><span>A</span><small id="a-label">SHOOT</small></button>
     </div>
+
+    <div id="speaker"><i></i><i></i><i></i><i></i><i></i><i></i></div>
   </div>
-
-  <div id="banner" class="banner hidden"><div class="banner-kicker" id="banner-kicker"></div><div class="banner-title" id="banner-title"></div><div class="banner-sub" id="banner-sub"></div></div>
-  <div id="toast" class="toast hidden"></div>
-
-  <!-- LEVEL INTRO CARD -->
-  <div id="intro" class="screen dim hidden">
-    <div class="intro-card">
-      <div class="intro-kicker" id="intro-kicker">LEVEL 1</div>
-      <h2 id="intro-title"></h2>
-      <p id="intro-quote"></p>
-    </div>
-  </div>
-
-  <!-- LEVEL CLEAR -->
-  <div id="clear" class="screen dim hidden">
-    <div class="panel">
-      <div class="intro-kicker" id="clear-kicker">LEVEL 1 CLEAR!</div>
-      <h2 id="clear-title"></h2>
-      <div class="stats">
-        <div><span>Score</span><b id="clear-score">0</b></div>
-        <div><span>Time</span><b id="clear-time">0s</b></div>
-        <div><span>Best</span><b id="clear-best">0</b></div>
-      </div>
-      <p class="unlock-note hidden" id="clear-unlock"></p>
-      <button id="btn-next" class="btn primary">NEXT LEVEL</button>
-      <button id="btn-clear-home" class="btn secondary">Home</button>
-    </div>
-  </div>
-
-  <!-- DEFEAT -->
-  <div id="defeat" class="screen dim hidden">
-    <div class="panel defeat-panel">
-      <h2>DEFEATED!</h2>
-      <p class="defeat-sub" id="defeat-sub"></p>
-      <div class="stats">
-        <div><span>Level</span><b id="def-level">1</b></div>
-        <div><span>Score</span><b id="def-score">0</b></div>
-        <div><span>Best</span><b id="def-best">0</b></div>
-      </div>
-      <button id="btn-retry" class="btn primary">RETRY</button>
-      <button id="btn-def-home" class="btn secondary">Home</button>
-    </div>
-  </div>
-
-  <!-- VICTORY -->
-  <div id="victory" class="screen dim hidden">
-    <div class="panel victory-panel">
-      <div class="intro-kicker">LEVEL 15 COMPLETE</div>
-      <h2>“Yes! I won!<br/>I'm a Gribbler!”</h2>
-      <p class="defeat-sub">Finally! After 3 days without sleep…</p>
-      <div class="stats">
-        <div><span>Score</span><b id="vic-score">0</b></div>
-        <div><span>Best</span><b id="vic-best">0</b></div>
-      </div>
-      <button id="btn-vic-endless" class="btn endless">∞ Endless Gribbler Mode</button>
-      <button id="btn-vic-home" class="btn secondary">Home</button>
-    </div>
-  </div>
-
-  <!-- PAUSE -->
-  <div id="paused" class="screen dim hidden">
-    <div class="panel">
-      <h2>Paused</h2>
-      <button id="btn-resume" class="btn primary">RESUME</button>
-      <button id="btn-pause-retry" class="btn secondary">Restart Level</button>
-      <button id="btn-pause-home" class="btn secondary">Home</button>
-    </div>
-  </div>
-
-  <div id="rotate" class="hidden">Turn your phone upright for the best view</div>
 </div>
-<script type="module" src="js/game.js?v=1"></script>
+<div id="rotate">Turn your phone upright to play</div>
+<script src="assets/music-manifest.js?v=8"></script>
+<script src="js/audio.js?v=8"></script>
+<script src="js/sprites.js?v=8"></script>
+<script src="js/game.js?v=8"></script>
 </body>
 </html>
